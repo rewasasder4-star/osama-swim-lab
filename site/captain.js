@@ -130,15 +130,16 @@ async function refresh() {
   if (!S.session) { S.groups = []; S.children = []; S.requests = []; return; }
   await loadPrices();
   const t = token();
-  const [groups, children, requests, sessions, tests, captains, guardRows, payRows] = await Promise.all([
-    api('/rest/v1/p_groups?select=*&order=id', { auth: t }),
+  const [groups, children, requests, sessions, tests, captains, guardRows, payRows, seedRows] = await Promise.all([
+    api('/rest/v1/p_groups?select=id,size,days,hour,created_at&order=id', { auth: t }),
     api('/rest/v1/p_children?select=*&order=created_at', { auth: t }),
     api('/rest/v1/p_requests?select=*&order=created_at.desc', { auth: t }),
     api('/rest/v1/p_sessions?select=*', { auth: t }),
     api('/rest/v1/p_tests?select=*', { auth: t }),
     api('/rest/v1/p_captains?select=mobile,is_owner&order=mobile', { auth: t }).catch(() => []),
     api('/rest/v1/p_guardians?select=id,name,mobile,archived_at', { auth: t }).catch(() => []),
-    api('/rest/v1/p_pay_methods?select=*', { auth: t }).catch(() => [])
+    api('/rest/v1/p_pay_methods?select=*', { auth: t }).catch(() => []),
+    api('/rest/v1/rpc/p_group_seeds', { method:'POST', auth: t, body:{} }).catch(() => [])
   ]);
   S.captains = captains || [];
   S.guardiansAll = guardRows || [];
@@ -146,6 +147,7 @@ async function refresh() {
   const mine = S.me ? S.captains.find(c => c.mobile === S.me.mobile) : null;
   S.capsOk = !!(mine && mine.is_owner === true);
   S.groups = groups || [];
+  (seedRows || []).forEach(r => { const g = S.groups.find(x => String(x.id) === String(r.group_id)); if (g) g.seed_names = r.seed_names || []; });
   S.childrenAll = children || [];
   S.children = S.childrenAll.filter(k => !k.archived_at);
   S.guardians = S.guardiansAll.filter(g => !g.archived_at);
@@ -1223,7 +1225,7 @@ document.addEventListener('click', async e => {
         const found = S.groups.filter(same)[0];
         if (found) gid = found.id;
         else {
-          const made = await api('/rest/v1/p_groups', { method:'POST', auth: token(), prefer:'return=representation',
+          const made = await api('/rest/v1/p_groups?select=id,size,days,hour,created_at', { method:'POST', auth: token(), prefer:'return=representation',
             body:[{ size: r.size, days: r.days, hour: r.hour, seed_names: [] }] });
           gid = made && made[0] ? made[0].id : null;
         }

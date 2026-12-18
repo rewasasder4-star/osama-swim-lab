@@ -170,7 +170,7 @@ async function refresh() {
   const uid = S.session.user.id;
   const q = '&guardian_id=eq.' + uid;
   const [groups, children, requests, sessions, tests, payRows, gcounts] = await Promise.all([
-    api('/rest/v1/p_groups?select=*&order=id', { auth: t }),
+    api('/rest/v1/p_groups?select=id,size,days,hour,created_at&order=id', { auth: t }),
     api('/rest/v1/p_children?select=*&order=created_at' + q, { auth: t }),
     api('/rest/v1/p_requests?select=*&order=created_at.desc' + q, { auth: t }),
     api('/rest/v1/rpc/p_my_sessions', { method:'POST', auth: t, body:{} }),
@@ -194,7 +194,7 @@ function groupDaysText(g) { return (g.days || []).map(d => (DAYS.find(x => x[0] 
 function occupancy(g) {
   const t = S.gcounts && S.gcounts[g.id];
   if (typeof t === 'number') return t;
-  return (g.seed_names || []).length + S.children.filter(c => String(c.group_id) === String(g.id) && c.status === 'active').length;
+  return S.children.filter(c => String(c.group_id) === String(g.id) && c.status === 'active').length;
 }
 function findGroup(days, hour, size) {
   return S.groups.find(g => g.size === size && g.hour === hour && g.days.length === days.length &&
@@ -663,7 +663,6 @@ V.group = () => {
   const { days, hour, size } = S.route.p;
   const plan = S.route.p.plan || 'full';
   const g = findGroup(days, hour, size);
-  const names = g ? (g.seed_names || []) : [];
   const occ = g ? occupancy(g) : 0;
   const gid = g ? g.id : 'جديدة';
   return `<div class="screen">${navbar('المجموعة','تفاصيل المكان قبل الحجز')}
@@ -674,8 +673,7 @@ V.group = () => {
         <div class="hero-s">${days.map(d => (DAYS.find(x => x[0] === d) || ['', d])[1]).join(' و')} · ${HL[hour]} · الحصة ساعة</div></div></div>
       <div class="card" style="margin-top:11px">
         <div class="card-t"><h2>${cnt(occ, 'طفل واحد', 'طفلين', ar(occ) + ' أطفال')} من ${ar(size)}</h2><span class="tiny muted">${occ >= size ? 'كامل' : 'فاضل ' + ar(size - occ)}</span></div>
-        ${names.map(n => `<div class="row"><span>${esc(n)}</span><b>مشترك</b></div>`).join('')}
-        ${occ > names.length ? `<div class="row"><span>${cnt(occ - names.length, 'مشترك واحد', 'مشتركين', ar(occ - names.length) + ' مشتركين')} في المجموعة</span><b>مشترك</b></div>` : ''}
+        ${occ > 0 ? `<div class="row"><span>${cnt(occ, 'مشترك واحد', 'مشتركين', ar(occ) + ' مشتركين')} في المجموعة</span><b>مشترك</b></div>` : ''}
         ${occ === 0 ? `<div class="tiny muted">مفيش مشتركين لسه</div>` : ''}
       </div>
       <div class="card" style="margin-top:11px">
